@@ -154,7 +154,14 @@ input[type=range] { width: 100%; accent-color: var(--ember); }
 .rlist li.smitem { flex-direction: column; align-items: stretch; }
 .smbox { display: flex; flex-direction: column; gap: 8px; padding: 0 0 12px; }
 .smlab { font-size: 13px; color: var(--muted); }
-.smadd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 4px; }
+.quick .qlab { font-size: 13px; color: var(--muted); width: 100%; }
+.quick .chip { background: var(--surface-2); border: 1px solid var(--gold); color: var(--text); border-radius: 999px; padding: 7px 12px; font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick .chip .k { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.smmain { width: 100%; padding: 11px 8px; font-size: 16px; }
+.toast .undo { background: none; border: none; color: var(--gold); font-weight: 700; margin-left: 12px; padding: 0; font-size: 14px; text-decoration: underline; }
+.smadd { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.smadd .btn { font-size: 13px !important; padding: 9px 2px !important; white-space: nowrap; }
 .smadd .btn { padding: 9px 8px; font-size: 15px; }
 .smtools { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .smtools input { flex: 1 1 150px; min-width: 0; }
@@ -481,6 +488,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       <button type="button" data-v="dinner" aria-pressed="false"><span aria-hidden="true">🍽️</span>Dinner</button>
       <button type="button" data-v="snack" aria-pressed="false"><span aria-hidden="true">🍪</span>Snacks</button>
     </div>
+    <div class="quick" id="quickAdd" hidden></div>
     <form id="foodForm" class="row" autocomplete="off">
       <div class="field sugwrap" style="flex:1 1 100%"><label for="fName">Food</label><input id="fName" type="text" autocomplete="off" placeholder="e.g. Koshari, or grilled chicken breast" aria-autocomplete="list" aria-controls="fSuggest"><div class="suggest" id="fSuggest" role="listbox" hidden></div></div>
       <div class="field" style="flex:1 1 80px"><label for="fGrams">Grams</label><input id="fGrams" type="number" inputmode="numeric" min="0" placeholder="e.g. 250"></div>
@@ -736,7 +744,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       </div>
     </div>
   </section>
-  <div class="ver" data-tabs="history">Burn Bank v39</div>
+  <div class="ver" data-tabs="history">Burn Bank v40</div>
 </div>
 
 <nav class="tabbar" aria-label="Sections">
@@ -871,7 +879,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     })();
   }
 
-  let toastT; function toast(msg) { let t = document.querySelector(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; document.body.appendChild(t); } t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2600); }
+  let toastT; function toast(msg, undo) { let t = document.querySelector(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); } t.textContent = msg; if (undo) { const u = document.createElement("button"); u.type = "button"; u.className = "undo"; u.textContent = "Undo"; u.onclick = () => { clearTimeout(toastT); t.hidden = true; undo(); }; t.appendChild(u); } t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), undo ? 6000 : 2600); }
 
   // ---------- render ----------
   function render() {
@@ -1145,15 +1153,44 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     return now < b ? "breakfast" : now < l ? "lunch" : "dinner";
   };
   let currentMeal = mealByClock(), mealPicked = false;
-  function setMeal(m) { currentMeal = m; document.querySelectorAll("#mealSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === m))); }
+  function setMeal(m) { currentMeal = m; document.querySelectorAll("#mealSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === m))); if (window.__bbSaved) renderSaved(); }
   document.querySelectorAll("#mealSeg button").forEach((b) => b.addEventListener("click", () => { mealPicked = true; setMeal(b.dataset.v); }));
   setMeal(currentMeal);
 
   // ---------- saved meals ----------
-  let savingMeal = null, savedOpen = false, openSavedId = null, renamingSavedId = null, confirmDelSavedId = null;
+  let savingMeal = null, savedOpen = false, openSavedId = null, renamingSavedId = null, confirmDelSavedId = null, pickMealFor = null;
   const savedMeals = () => { if (!Array.isArray(profile.savedMeals)) profile.savedMeals = []; return profile.savedMeals; };
+  const mealLabel = (k) => (MEALS.find((x) => x[0] === k) || MEALS[3])[2];
+  const savedSorted = () => savedMeals().slice().sort((a, b) => (b.uses || 0) - (a.uses || 0) || (b.lastUsed || 0) - (a.lastUsed || 0));
+  function addSaved(m, key) {
+    const d = getDay(viewKey), ids = [];
+    m.items.forEach((f) => { const nf = { id: uid(), name: f.name, kcal: Math.round(f.kcal), meal: key }; if (f.grams) nf.grams = f.grams; d.foods.push(nf); ids.push(nf.id); });
+    m.uses = (m.uses || 0) + 1; m.lastUsed = Date.now();
+    openSavedId = null; pickMealFor = null; persistDay(viewKey); persistProfile(); render(); checkKilos();
+    const n = ids.length;
+    toast("Added " + n + (n === 1 ? " food" : " foods") + " to " + mealLabel(key), () => {
+      const dd = getDay(viewKey); dd.foods = dd.foods.filter((f) => !ids.includes(f.id));
+      m.uses = Math.max(0, (m.uses || 1) - 1);
+      persistDay(viewKey); persistProfile(); render(); toast("Undone");
+    });
+  }
+  function renderQuick() {
+    const q = $("quickAdd"), list = savedSorted(); q.innerHTML = "";
+    q.hidden = !list.length; if (!list.length) return;
+    const lab = document.createElement("span"); lab.className = "qlab"; lab.textContent = "Quick add to " + mealLabel(currentMeal) + ":"; q.appendChild(lab);
+    list.slice(0, 6).forEach((m) => {
+      const total = m.items.reduce((a, f) => a + (Number(f.kcal) || 0), 0);
+      const c = document.createElement("button"); c.type = "button"; c.className = "chip";
+      c.innerHTML = '<span class="n"></span><span class="k num"></span>';
+      c.querySelector(".n").textContent = "⭐ " + m.name; c.querySelector(".k").textContent = fmt(total);
+      c.setAttribute("aria-label", "Add " + m.name + ", " + fmt(total) + " kcal, to " + mealLabel(currentMeal));
+      c.onclick = () => addSaved(m, currentMeal);
+      q.appendChild(c);
+    });
+  }
   function renderSaved() {
-    const list = savedMeals(), ul = $("savedList"); ul.innerHTML = "";
+    renderQuick();
+    const list = savedSorted(), ul = $("savedList"); ul.innerHTML = "";
     $("savedEmpty").hidden = list.length > 0;
     $("savedToggle").hidden = !list.length;
     $("savedToggle").textContent = savedOpen ? "Hide" : "Show (" + list.length + ")";
@@ -1165,25 +1202,27 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       const li = document.createElement("li"); li.className = "smitem";
       const b = document.createElement("button"); b.type = "button"; b.className = "ritem"; b.setAttribute("aria-expanded", String(openSavedId === m.id));
       b.innerHTML = '<span class="nm"></span><span class="meta num"></span>';
-      b.querySelector(".nm").textContent = m.name; b.querySelector(".meta").textContent = m.items.length + " items · " + fmt(total) + " kcal";
-      b.onclick = () => { openSavedId = openSavedId === m.id ? null : m.id; renamingSavedId = null; confirmDelSavedId = null; renderSaved(); };
+      b.querySelector(".nm").textContent = m.name; b.querySelector(".meta").textContent = m.items.length + (m.items.length === 1 ? " item · " : " items · ") + fmt(total) + " kcal";
+      b.onclick = () => { openSavedId = openSavedId === m.id ? null : m.id; renamingSavedId = null; confirmDelSavedId = null; pickMealFor = null; renderSaved(); };
       li.appendChild(b);
       if (openSavedId === m.id) {
         const box = document.createElement("div"); box.className = "smbox";
         const what = document.createElement("div"); what.className = "hint"; what.textContent = m.items.map((f) => f.name + (f.grams ? " " + fmt(f.grams) + " g" : "")).join(" · ");
-        const lab = document.createElement("div"); lab.className = "smlab"; lab.textContent = "Add to:";
-        const btns = document.createElement("div"); btns.className = "smadd";
-        MEALS.forEach(([key, ic, label]) => {
-          const a = document.createElement("button"); a.type = "button"; a.className = "btn " + (key === currentMeal ? "btn-ice" : "btn-ghost");
+        const main = document.createElement("button"); main.type = "button"; main.className = "btn btn-ice smmain";
+        main.textContent = "+ Add to " + mealLabel(currentMeal);
+        main.onclick = () => addSaved(m, currentMeal);
+        const lab = document.createElement("button"); lab.type = "button"; lab.className = "linkbtn"; lab.style.alignSelf = "flex-start";
+        lab.textContent = pickMealFor === m.id ? "Hide other meals ▴" : "Add to a different meal ▾";
+        lab.setAttribute("aria-expanded", String(pickMealFor === m.id));
+        lab.onclick = () => { pickMealFor = pickMealFor === m.id ? null : m.id; renderSaved(); };
+        const btns = document.createElement("div"); btns.className = "smadd"; btns.hidden = pickMealFor !== m.id;
+        MEALS.filter(([key]) => key !== currentMeal).forEach(([key, ic, label]) => {
+          const a = document.createElement("button"); a.type = "button"; a.className = "btn btn-ghost";
           a.textContent = ic + " " + label;
-          a.onclick = () => {
-            const d = getDay(viewKey);
-            m.items.forEach((f) => { const nf = { id: uid(), name: f.name, kcal: Math.round(f.kcal), meal: key }; if (f.grams) nf.grams = f.grams; d.foods.push(nf); });
-            openSavedId = null; persistDay(viewKey); render(); checkKilos();
-            toast("Added “" + m.name + "” to " + label);
-          };
+          a.onclick = () => addSaved(m, key);
           btns.appendChild(a);
         });
+        if (btns.hidden) btns.style.display = "none";
         const tools = document.createElement("div"); tools.className = "smtools";
         if (renamingSavedId === m.id) {
           tools.innerHTML = '<input type="text" maxlength="40" aria-label="New name"><button type="button" class="btn btn-ice">Save name</button>';
@@ -1200,12 +1239,13 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
           };
           tools.append(rn, del);
         }
-        box.append(what, lab, btns, tools); li.appendChild(box);
+        box.append(what, main, lab, btns, tools); li.appendChild(box);
       }
       ul.appendChild(li);
     });
   }
   $("savedToggle").addEventListener("click", () => { savedOpen = !savedOpen; renderSaved(); });
+  window.__bbSaved = true;
 
   // ---------- edit a logged food ----------
   let editingFoodId = null;
