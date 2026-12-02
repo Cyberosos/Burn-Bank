@@ -267,17 +267,17 @@ textarea:focus { border-color: var(--gold); outline: none; }
 .suggest .meta, .rlist .meta { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .suggest .nm, .rlist .nm { min-width: 0; overflow-wrap: anywhere; }
 .recent { display: flex; flex-direction: column; gap: 8px; }
-.shortcuts { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 6px; }
-.shortcut { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surface-2); color: var(--fg); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; font: inherit; cursor: pointer; }
-.shortcut.sc-gold { border-color: var(--gold); box-shadow: inset 4px 0 0 var(--gold); }
-.shortcut.sc-ice { border-color: var(--ice); box-shadow: inset 4px 0 0 var(--ice); }
-.shortcut .sc-ic { font-size: 24px; line-height: 1; flex: none; }
-.shortcut .sc-txt { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.shortcut .sc-t { font-family: var(--font-display); text-transform: uppercase; font-size: 20px; font-weight: 700; letter-spacing: .03em; line-height: 1.1; }
+.shortcuts { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; }
+.shortcut { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: var(--surface-2); color: var(--fg); border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 10px; font: inherit; cursor: pointer; }
+.shortcut.sc-gold { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); }
+.shortcut.sc-ice { border-color: var(--ice); box-shadow: inset 3px 0 0 var(--ice); }
+.shortcut .sc-ic { font-size: 15px; line-height: 1; flex: none; }
+.shortcut .sc-txt { display: flex; flex-direction: column; gap: 0; flex: 1; min-width: 0; }
+.shortcut .sc-t { font-family: var(--font-display); text-transform: uppercase; font-size: 15px; font-weight: 700; letter-spacing: .03em; line-height: 1.1; }
 .shortcut.sc-gold .sc-t { color: var(--gold); }
 .shortcut.sc-ice .sc-t { color: var(--ice); }
-.shortcut .sc-s { font-size: 13.5px; color: var(--muted); }
-.shortcut .sc-ch { font-size: 26px; color: var(--muted); flex: none; transition: transform .15s; line-height: 1; }
+.shortcut .sc-s { font-size: 11.5px; color: var(--muted); }
+.shortcut .sc-ch { font-size: 18px; color: var(--muted); flex: none; transition: transform .15s; line-height: 1; }
 .shortcut[aria-expanded="true"] .sc-ch { transform: rotate(90deg); }
 .shortcut[aria-disabled="true"] { cursor: default; }
 .shortcut[aria-disabled="true"] .sc-ch { visibility: hidden; }
@@ -513,6 +513,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       <button class="btn btn-ice" type="submit" id="fAddBtn" style="align-self:flex-end">Add</button>
       <p class="hint" id="fHint" style="margin:0;flex:1 1 100%">Type the food and grams and leave kcal empty. It works out the calories for you.</p>
     </form>
+    <ul class="foods" id="foodList"></ul>
     <div class="shortcuts">
     <div class="recent" id="savedBox">
       <button type="button" class="shortcut sc-gold" id="savedToggle" aria-expanded="false" aria-controls="savedList"><span class="sc-ic" aria-hidden="true">⭐</span><span class="sc-txt"><span class="sc-t">Saved meals</span><span class="sc-s" id="savedSub"></span></span><span class="sc-ch" aria-hidden="true">›</span></button>
@@ -525,7 +526,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       <button type="button" class="linkbtn" id="recentMore" hidden>Show more</button>
     </div>
     </div>
-    <ul class="foods" id="foodList"></ul>
 
     <div class="photo-box" id="photoBox" hidden>
       <div class="row">
@@ -762,7 +762,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       </div>
     </div>
   </section>
-  <div class="ver" data-tabs="history">Burn Bank v42</div>
+  <div class="ver" data-tabs="history">Burn Bank v43</div>
 </div>
 
 <nav class="tabbar" aria-label="Sections">
