@@ -141,6 +141,12 @@ input[type=range] { width: 100%; accent-color: var(--ember); }
 .seg { display: flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .seg button { flex: 1; border: none; background: none; padding: 8px; border-radius: 8px; font-weight: 600; }
 .seg button[aria-pressed=true] { background: var(--ember); color: #1a0d06; }
+.mealseg button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12.5px; padding: 7px 2px; min-width: 0; }
+.mealseg button span { font-size: 18px; line-height: 1.1; }
+.foods li.mealhead { border-bottom: none; padding: 14px 0 4px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: .03em; font-size: 16px; font-weight: 700; color: var(--fg); }
+.foods li.mealhead:first-child { padding-top: 4px; }
+.foods li.mealhead .num { color: var(--ice); font-family: var(--font-body); text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 600; }
+.foods li.mealempty { color: var(--muted); font-size: 13px; padding: 2px 0 8px; border-bottom: 1px dashed var(--line); }
 .calc { background: var(--surface-2); border-radius: 12px; padding: 12px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .calc b { font-family: var(--font-display); font-size: 20px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -448,6 +454,12 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   <!-- food -->
   <section class="panel" aria-label="Food" data-tabs="food">
     <h2>Food in</h2>
+    <div class="seg mealseg" id="mealSeg" role="group" aria-label="Which meal">
+      <button type="button" data-v="breakfast" aria-pressed="false"><span aria-hidden="true">🍳</span>Breakfast</button>
+      <button type="button" data-v="lunch" aria-pressed="false"><span aria-hidden="true">🍲</span>Lunch</button>
+      <button type="button" data-v="dinner" aria-pressed="false"><span aria-hidden="true">🍽️</span>Dinner</button>
+      <button type="button" data-v="snack" aria-pressed="false"><span aria-hidden="true">🍪</span>Snacks</button>
+    </div>
     <form id="foodForm" class="row" autocomplete="off">
       <div class="field sugwrap" style="flex:1 1 100%"><label for="fName">Food</label><input id="fName" type="text" autocomplete="off" placeholder="e.g. Koshari, or grilled chicken breast" aria-autocomplete="list" aria-controls="fSuggest"><div class="suggest" id="fSuggest" role="listbox" hidden></div></div>
       <div class="field" style="flex:1 1 80px"><label for="fGrams">Grams</label><input id="fGrams" type="number" inputmode="numeric" min="0" placeholder="e.g. 250"></div>
@@ -698,7 +710,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       </div>
     </div>
   </section>
-  <div class="ver" data-tabs="history">Burn Bank v37</div>
+  <div class="ver" data-tabs="history">Burn Bank v38</div>
 </div>
 
 <nav class="tabbar" aria-label="Sections">
@@ -762,7 +774,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   function persistDay(k, touch = true) {
     const d = days[k]; if (k === today()) d.baseline = currentBase(profile);
     if (d.gym === undefined) d.gym = null;
-    d.foods = (d.foods || []).map((f) => { const o = { id: f.id || uid(), name: String(f.name || "Food"), kcal: Math.round(Number(f.kcal) || 0) }; if (Number(f.grams) > 0) o.grams = Math.round(Number(f.grams)); return o; });
+    d.foods = (d.foods || []).map((f) => { const o = { id: f.id || uid(), name: String(f.name || "Food"), kcal: Math.round(Number(f.kcal) || 0) }; if (MEAL_KEYS.includes(f.meal)) o.meal = f.meal; if (Number(f.grams) > 0) o.grams = Math.round(Number(f.grams)); return o; });
     saveLocal();
     try { const p = backend?.saveDay(k, JSON.parse(JSON.stringify(d))); p?.catch?.(() => toast("Couldn't sync — saved on this device")); }
     catch (e) { toast("Couldn't sync — saved on this device"); }
@@ -870,7 +882,12 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     document.querySelector(".daynav").classList.toggle("past", !isToday);
     const intake = dayIntake(d), base = dayBase(k, d), w = dayWatch(d);
     $("lIn").textContent = fmt(intake);
-    $("lFoodN").textContent = (d?.foods?.length || 0) + " item" + ((d?.foods?.length || 0) === 1 ? "" : "s");
+    { const fs = d?.foods || [];
+      if (fs.some((f) => MEAL_KEYS.includes(f.meal))) {
+        const sum = (m) => fs.filter((f) => f.meal === m).reduce((a, f) => a + (Number(f.kcal) || 0), 0);
+        const loose = fs.filter((f) => !MEAL_KEYS.includes(f.meal)).reduce((a, f) => a + (Number(f.kcal) || 0), 0);
+        $("lFoodN").textContent = "B " + fmt(sum("breakfast")) + " · L " + fmt(sum("lunch")) + " · D " + fmt(sum("dinner")) + " · S " + fmt(sum("snack")) + (loose ? " · other " + fmt(loose) : "");
+      } else $("lFoodN").textContent = fs.length + " item" + (fs.length === 1 ? "" : "s"); }
     $("lBase").textContent = "−" + fmt(base);
     $("lWatch").textContent = "−" + fmt(w);
     if (daySplit(d)) {
@@ -895,12 +912,11 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     if (watchFilledKey !== k || !watchDirty) fillWatch(k, d);
     updateTrustLabel();
 
-    // foods
+    // foods, grouped by meal
     const ul = $("foodList"); ul.innerHTML = "";
-    if (!d?.foods?.length) ul.innerHTML = '<li class="empty">Nothing logged for this day yet.</li>';
-    else d.foods.forEach((f) => {
+    const foodRow = (f) => {
       const li = document.createElement("li");
-      if (editingFoodId === f.id) { li.appendChild(foodEditor(k, d, f)); ul.appendChild(li); return; }
+      if (editingFoodId === f.id) { li.appendChild(foodEditor(k, d, f)); return li; }
       const nm = document.createElement("button"); nm.type = "button"; nm.className = "fname"; nm.textContent = f.name || "Food";
       nm.setAttribute("aria-label", "Edit " + (f.name || "food"));
       if (f.grams) { const sm = document.createElement("small"); sm.textContent = " · ~" + fmt(f.grams) + " g"; nm.appendChild(sm); }
@@ -910,8 +926,23 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       right.innerHTML = '<span class="in num" style="font-weight:600">' + fmt(f.kcal) + ' kcal</span>';
       const x = document.createElement("button"); x.className = "x"; x.type = "button"; x.setAttribute("aria-label", "Remove " + (f.name || "food")); x.textContent = "×";
       x.addEventListener("click", () => { d.foods = d.foods.filter((g) => g.id !== f.id); persistDay(k); render(); checkKilos(); });
-      right.appendChild(x); li.append(nm, right); ul.appendChild(li);
-    });
+      right.appendChild(x); li.append(nm, right); return li;
+    };
+    if (!d?.foods?.length) ul.innerHTML = '<li class="empty">Nothing logged for this day yet.</li>';
+    else {
+      const groups = MEALS.map(([key, ic, label]) => ({ key, ic, label, items: d.foods.filter((f) => f.meal === key) }));
+      const loose = d.foods.filter((f) => !MEAL_KEYS.includes(f.meal));
+      if (loose.length) groups.push({ key: "", ic: "📋", label: "Unsorted", items: loose });
+      groups.forEach((g) => {
+        const head = document.createElement("li"); head.className = "mealhead";
+        const total = g.items.reduce((s2, f) => s2 + (Number(f.kcal) || 0), 0);
+        head.textContent = g.ic + " " + g.label + " ";
+        const t = document.createElement("span"); t.className = "num"; t.textContent = g.items.length ? "· " + fmt(total) + " kcal" : "";
+        head.appendChild(t); ul.appendChild(head);
+        if (!g.items.length) { const e = document.createElement("li"); e.className = "mealempty"; e.textContent = "Nothing yet"; ul.appendChild(e); return; }
+        g.items.forEach((f) => ul.appendChild(foodRow(f)));
+      });
+    }
     renderRecent();
 
     // history
@@ -1050,6 +1081,15 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   $("wlAdd").addEventListener("click", () => { wlEditing = "new"; renderWeightLog(); const i = $("wlKg"); i && i.focus(); });
   $("wlMore").addEventListener("click", () => { wlAll = !wlAll; renderWeightLog(); });
 
+  // ---------- meals ----------
+  const MEALS = [["breakfast", "🍳", "Breakfast"], ["lunch", "🍲", "Lunch"], ["dinner", "🍽️", "Dinner"], ["snack", "🍪", "Snacks"]];
+  const MEAL_KEYS = MEALS.map((m) => m[0]);
+  const mealByClock = () => { const h = new Date().getHours(); return h < 11 ? "breakfast" : h < 17 ? "lunch" : "dinner"; };
+  let currentMeal = mealByClock();
+  function setMeal(m) { currentMeal = m; document.querySelectorAll("#mealSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === m))); }
+  document.querySelectorAll("#mealSeg button").forEach((b) => b.addEventListener("click", () => setMeal(b.dataset.v)));
+  setMeal(currentMeal);
+
   // ---------- edit a logged food ----------
   let editingFoodId = null;
   function foodEditor(k, d, f) {
@@ -1058,10 +1098,15 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     box.innerHTML = '<div class="field"><label for="feName">Food</label><input id="feName" type="text"></div>' +
       '<div class="row"><div class="field"><label for="feGrams">Grams</label><input id="feGrams" type="number" inputmode="numeric" min="0"></div>' +
       '<div class="field"><label for="feKcal">kcal</label><input id="feKcal" type="number" inputmode="numeric" min="0"></div></div>' +
+      '<div class="field"><label for="feMeal">Meal</label><select id="feMeal"></select></div>' +
       '<span class="hint" id="feHint"></span>' +
       '<div class="btns"><button type="button" class="btn btn-ice" id="feSave">Save</button><button type="button" class="btn btn-ghost" id="feCancel">Cancel</button><button type="button" class="btn btn-ghost" id="feDel">Delete</button></div>';
     const q = (id) => box.querySelector("#" + id);
     q("feName").value = f.name || ""; q("feGrams").value = f.grams || ""; q("feKcal").value = f.kcal || "";
+    const ms = q("feMeal");
+    if (!MEAL_KEYS.includes(f.meal)) { const o = document.createElement("option"); o.value = ""; o.textContent = "Unsorted"; ms.appendChild(o); }
+    MEALS.forEach(([key, ic, label]) => { const o = document.createElement("option"); o.value = key; o.textContent = ic + " " + label; ms.appendChild(o); });
+    ms.value = MEAL_KEYS.includes(f.meal) ? f.meal : "";
     q("feHint").textContent = per ? "Change the grams and the calories follow (" + (per * 100).toFixed(0) + " kcal per 100 g)." : "";
     q("feGrams").addEventListener("input", () => { const g = Number(q("feGrams").value) || 0; if (per && g) q("feKcal").value = Math.round(per * g); });
     q("feCancel").onclick = () => { editingFoodId = null; render(); };
@@ -1071,6 +1116,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       if (kc <= 0) { q("feHint").textContent = "Enter the calories (above 0)."; q("feKcal").focus(); return; }
       f.name = (q("feName").value.trim() || "Food").slice(0, 60); f.kcal = kc;
       const g = Math.round(Number(q("feGrams").value) || 0); if (g > 0) f.grams = g; else delete f.grams;
+      if (MEAL_KEYS.includes(q("feMeal").value)) f.meal = q("feMeal").value;
       editingFoodId = null; persistDay(k); render(); checkKilos(); toast("Saved");
     };
     return box;
@@ -1120,7 +1166,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       b.onclick = () => { pickFood(f); $("fName").scrollIntoView({ behavior: "smooth", block: "center" }); };
       const a = document.createElement("button"); a.type = "button"; a.className = "radd"; a.textContent = "+"; a.setAttribute("aria-label", "Add " + f.name + " again");
       a.onclick = () => {
-        const nf = { id: uid(), name: f.name, kcal: Math.round(f.kcal) }; if (f.grams) nf.grams = f.grams;
+        const nf = { id: uid(), name: f.name, kcal: Math.round(f.kcal), meal: currentMeal }; if (f.grams) nf.grams = f.grams;
         getDay(viewKey).foods.push(nf); persistDay(viewKey); render(); checkKilos(); toast("Added " + f.name);
       };
       li.append(b, a); ul.appendChild(li);
@@ -1342,6 +1388,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     const name = $("fName").value.trim(); const kcal = Number($("fKcal").value); const grams = Number($("fGrams").value) || 0;
     const dayKey = viewKey;
     const addFood = (f) => {
+      if (!f.meal) f.meal = currentMeal;
       getDay(dayKey).foods.push(f);
       $("fName").value = ""; $("fKcal").value = ""; $("fGrams").value = "";
       persistDay(dayKey); render(); checkKilos();
@@ -1651,7 +1698,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     const good = rows.filter((x) => x.kcal > 0);
     if (!good.length) { $("photoStatus").textContent = "Each item needs calories above 0. Fill in the kcal box, then tap Add these."; return; }
     const d = getDay(viewKey);
-    good.forEach((x) => { const f = { id: uid(), name: x.name, kcal: Math.round(x.kcal) }; if (x.grams > 0) f.grams = Math.round(x.grams); d.foods.push(f); });
+    good.forEach((x) => { const f = { id: uid(), name: x.name, kcal: Math.round(x.kcal), meal: currentMeal }; if (x.grams > 0) f.grams = Math.round(x.grams); d.foods.push(f); });
     try { learnFrom(rowEls); } catch (e) {}
     rowEls.forEach((r) => r.remove());
     if (!document.querySelector("#guesses [data-row]")) $("fNotes").value = "";
