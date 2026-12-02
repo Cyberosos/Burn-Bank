@@ -154,8 +154,11 @@ input[type=range] { width: 100%; accent-color: var(--ember); }
 .rlist li.smitem { flex-direction: column; align-items: stretch; }
 .smbox { display: flex; flex-direction: column; gap: 8px; padding: 0 0 12px; }
 .smlab { font-size: 13px; color: var(--muted); }
-.quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 4px; }
-.quick .qlab { font-size: 13px; color: var(--muted); width: 100%; }
+.quick { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 4px; min-width: 0; }
+.quick .qlab { font-size: 13px; color: var(--muted); }
+.quick .qrow { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin-right: -16px; padding-right: 16px; }
+.quick .qrow::-webkit-scrollbar { display: none; }
+.quick .chip { flex: 0 0 auto; scroll-snap-align: start; max-width: 80%; }
 .quick .chip { background: var(--surface-2); border: 1px solid var(--gold); color: var(--text); border-radius: 999px; padding: 7px 12px; font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick .chip .k { color: var(--muted); font-weight: 400; margin-left: 4px; }
 .smmain { width: 100%; padding: 11px 8px; font-size: 16px; }
@@ -744,7 +747,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       </div>
     </div>
   </section>
-  <div class="ver" data-tabs="history">Burn Bank v40</div>
+  <div class="ver" data-tabs="history">Burn Bank v41</div>
 </div>
 
 <nav class="tabbar" aria-label="Sections">
@@ -988,7 +991,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
             const name = inp.value.trim().slice(0, 40); if (!name) { inp.focus(); return; }
             const items = g.items.map((f) => { const o = { name: f.name, kcal: Math.round(f.kcal) }; if (f.grams) o.grams = f.grams; return o; });
             const list = savedMeals(); const ex = list.find((m) => m.name.toLowerCase() === name.toLowerCase());
-            if (ex) ex.items = items; else list.push({ id: uid(), name, items });
+            if (ex) { ex.items = items; ex.from = savingMeal; } else list.push({ id: uid(), name, items, from: savingMeal });
             profile.savedMeals = list.slice(-50); savingMeal = null; savedOpen = true; persistProfile(); render();
             toast((ex ? "Updated " : "Saved ") + "“" + name + "”");
           };
@@ -1174,18 +1177,26 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       persistDay(viewKey); persistProfile(); render(); toast("Undone");
     });
   }
+  // which meal a saved meal belongs to: where it was saved from, or a guess from its name for older ones
+  const mealOf = (m) => {
+    if (MEAL_KEYS.includes(m.from)) return m.from;
+    const n = (m.name || "").toLowerCase();
+    return /breakfast|فطار|فطور/.test(n) ? "breakfast" : /lunch|غدا/.test(n) ? "lunch" : /dinner|supper|عشا/.test(n) ? "dinner" : /snack/.test(n) ? "snack" : "";
+  };
   function renderQuick() {
-    const q = $("quickAdd"), list = savedSorted(); q.innerHTML = "";
-    q.hidden = !list.length; if (!list.length) return;
-    const lab = document.createElement("span"); lab.className = "qlab"; lab.textContent = "Quick add to " + mealLabel(currentMeal) + ":"; q.appendChild(lab);
-    list.slice(0, 6).forEach((m) => {
+    const q = $("quickAdd"); q.innerHTML = "";
+    const all = savedSorted(); q.hidden = !all.length; if (!all.length) return;
+    const list = all.filter((m) => mealOf(m) === currentMeal).concat(all.filter((m) => mealOf(m) !== currentMeal));
+    const lab = document.createElement("span"); lab.className = "qlab"; lab.textContent = "Quick add to " + mealLabel(currentMeal) + (list.length > 2 ? " · swipe for more" : "") + ":"; q.appendChild(lab);
+    const row = document.createElement("div"); row.className = "qrow"; q.appendChild(row);
+    list.slice(0, 12).forEach((m) => {
       const total = m.items.reduce((a, f) => a + (Number(f.kcal) || 0), 0);
       const c = document.createElement("button"); c.type = "button"; c.className = "chip";
       c.innerHTML = '<span class="n"></span><span class="k num"></span>';
       c.querySelector(".n").textContent = "⭐ " + m.name; c.querySelector(".k").textContent = fmt(total);
       c.setAttribute("aria-label", "Add " + m.name + ", " + fmt(total) + " kcal, to " + mealLabel(currentMeal));
       c.onclick = () => addSaved(m, currentMeal);
-      q.appendChild(c);
+      row.appendChild(c);
     });
   }
   function renderSaved() {
