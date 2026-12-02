@@ -146,6 +146,20 @@ input[type=range] { width: 100%; accent-color: var(--ember); }
 .foods li.mealhead { border-bottom: none; padding: 14px 0 4px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: .03em; font-size: 16px; font-weight: 700; color: var(--fg); }
 .foods li.mealhead:first-child { padding-top: 4px; }
 .foods li.mealhead .num { color: var(--ice); font-family: var(--font-body); text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 600; }
+.foods li.mealhead { display: flex; align-items: baseline; gap: 6px; }
+.foods li.mealhead .savemeal { margin-left: auto; background: none; border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; color: var(--gold); font: 600 12.5px var(--font-body); text-transform: none; letter-spacing: 0; }
+.foods li.smrow { display: flex; gap: 8px; flex-wrap: wrap; padding: 6px 0 10px; border-bottom: none; }
+.foods li.smrow input { flex: 1 1 160px; min-width: 0; }
+.foods li.smrow .btn { padding: 9px 14px; font-size: 16px; }
+.rlist li.smitem { flex-direction: column; align-items: stretch; }
+.smbox { display: flex; flex-direction: column; gap: 8px; padding: 0 0 12px; }
+.smlab { font-size: 13px; color: var(--muted); }
+.smadd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.smadd .btn { padding: 9px 8px; font-size: 15px; }
+.smtools { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.smtools input { flex: 1 1 150px; min-width: 0; }
+.smtools .btn { padding: 8px 12px; font-size: 15px; }
+.smdel { color: var(--ember); }
 .foods li.mealempty { color: var(--muted); font-size: 13px; padding: 2px 0 8px; border-bottom: 1px dashed var(--line); }
 .calc { background: var(--surface-2); border-radius: 12px; padding: 12px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .calc b { font-family: var(--font-display); font-size: 20px; }
@@ -364,6 +378,13 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       <div class="row" style="align-items:center"><button type="button" class="btn btn-ice" id="aiSave">Save &amp; test</button><span class="ai-state" id="aiState"></span></div>
     </div>
     <div class="learned" id="learnedRow"><span id="learnedTxt"></span><button type="button" id="clearLearned">Clear</button></div>
+    <div class="field"><label>Meal times (the Food tab picks the meal by the clock)</label>
+      <div class="row">
+        <div class="field"><label for="pBreakfastEnd">Breakfast until</label><input id="pBreakfastEnd" type="time"></div>
+        <div class="field"><label for="pLunchEnd">Lunch until</label><input id="pLunchEnd" type="time"></div>
+      </div>
+      <span class="hint">After lunch it's dinner. Snacks you pick by hand.</span>
+    </div>
     <div class="field"><label for="pTrust">Default watch trust: <span class="trust-val num" id="pTrustVal">75%</span></label><input id="pTrust" type="range" min="30" max="100" step="5"></div>
     <div class="row"><button class="btn btn-ember" id="saveProfile" type="button" style="flex:1">Save profile</button><button class="btn btn-ghost" id="closeProfile" type="button">Close</button></div>
     <p class="hint" style="margin:0">Baseline recalculates from your weight. Past days keep the baseline they were logged with.</p>
@@ -468,6 +489,11 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       <p class="hint" id="fHint" style="margin:0;flex:1 1 100%">Type the food and grams and leave kcal empty. It works out the calories for you.</p>
     </form>
     <ul class="foods" id="foodList"></ul>
+    <div class="recent" id="savedBox">
+      <div class="recent-head"><h3>Saved meals</h3><button type="button" class="linkbtn" id="savedToggle" aria-expanded="false" aria-controls="savedList">Show</button></div>
+      <ul class="rlist" id="savedList" hidden></ul>
+      <p class="hint" id="savedEmpty" style="margin:0">No saved meals yet. Tap ☆ Save next to a meal's total to keep it for next time.</p>
+    </div>
     <div class="recent" id="recentBox">
       <div class="recent-head"><h3>Recent foods</h3><button type="button" class="linkbtn" id="recentToggle" aria-expanded="false" aria-controls="recentList">Show all</button></div>
       <input id="recentSearch" type="search" placeholder="Search your foods" autocomplete="off" aria-label="Search your recent foods">
@@ -710,7 +736,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       </div>
     </div>
   </section>
-  <div class="ver" data-tabs="history">Burn Bank v38</div>
+  <div class="ver" data-tabs="history">Burn Bank v39</div>
 </div>
 
 <nav class="tabbar" aria-label="Sections">
@@ -938,11 +964,36 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
         const total = g.items.reduce((s2, f) => s2 + (Number(f.kcal) || 0), 0);
         head.textContent = g.ic + " " + g.label + " ";
         const t = document.createElement("span"); t.className = "num"; t.textContent = g.items.length ? "· " + fmt(total) + " kcal" : "";
-        head.appendChild(t); ul.appendChild(head);
+        head.appendChild(t);
+        if (g.items.length && g.key) {
+          const sv = document.createElement("button"); sv.type = "button"; sv.className = "savemeal"; sv.textContent = "☆ Save";
+          sv.setAttribute("aria-label", "Save " + g.label + " as a saved meal");
+          sv.onclick = () => { savingMeal = savingMeal === g.key ? null : g.key; render(); const i = $("smName"); i && i.focus(); };
+          head.appendChild(sv);
+        }
+        ul.appendChild(head);
+        if (savingMeal === g.key && g.items.length) {
+          const li = document.createElement("li"); li.className = "smrow";
+          li.innerHTML = '<input id="smName" type="text" maxlength="40" aria-label="Name for this saved meal"><button type="button" class="btn btn-ice" id="smOk">Save</button><button type="button" class="btn btn-ghost" id="smCancel">Cancel</button>';
+          const inp = li.querySelector("#smName"); inp.value = "My " + g.label.toLowerCase().replace(/s$/, "");
+          const doSave = () => {
+            const name = inp.value.trim().slice(0, 40); if (!name) { inp.focus(); return; }
+            const items = g.items.map((f) => { const o = { name: f.name, kcal: Math.round(f.kcal) }; if (f.grams) o.grams = f.grams; return o; });
+            const list = savedMeals(); const ex = list.find((m) => m.name.toLowerCase() === name.toLowerCase());
+            if (ex) ex.items = items; else list.push({ id: uid(), name, items });
+            profile.savedMeals = list.slice(-50); savingMeal = null; savedOpen = true; persistProfile(); render();
+            toast((ex ? "Updated " : "Saved ") + "“" + name + "”");
+          };
+          li.querySelector("#smOk").onclick = doSave;
+          inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doSave(); } });
+          li.querySelector("#smCancel").onclick = () => { savingMeal = null; render(); };
+          ul.appendChild(li);
+        }
         if (!g.items.length) { const e = document.createElement("li"); e.className = "mealempty"; e.textContent = "Nothing yet"; ul.appendChild(e); return; }
         g.items.forEach((f) => ul.appendChild(foodRow(f)));
       });
     }
+    renderSaved();
     renderRecent();
 
     // history
@@ -974,6 +1025,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     $("pWeightDate").textContent = profile.weightDate ? "· entered " + parseKey(profile.weightDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
     $("pActivity").value = String(profile.activity); $("pOverride").value = profile.override ?? "";
     $("pTrust").value = profile.trust; $("pTrustVal").textContent = profile.trust + "%";
+    $("pBreakfastEnd").value = profile.breakfastEnd || "11:00"; $("pLunchEnd").value = profile.lunchEnd || "17:00";
     $("pHandLen").value = profile.handLen ?? ""; $("pPalmW").value = profile.palmW ?? ""; $("pFingerLen").value = profile.fingerLen ?? "";
     renderLearned();
     seedWeightLog(); wlEditing = null; wlAll = false; renderWeightLog();
@@ -985,6 +1037,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       age: Number($("pAge").value) || profile.age, height: Number($("pHeight").value) || profile.height,
       weight: Number($("pWeight").value) || profile.weight, activity: Number($("pActivity").value),
       override: $("pOverride").value ? Number($("pOverride").value) : null, trust: Number($("pTrust").value),
+      breakfastEnd: $("pBreakfastEnd").value || profile.breakfastEnd || "11:00", lunchEnd: $("pLunchEnd").value || profile.lunchEnd || "17:00",
       handLen: Number($("pHandLen").value) || profile.handLen, palmW: Number($("pPalmW").value) || profile.palmW, fingerLen: Number($("pFingerLen").value) || profile.fingerLen };
   }
   function renderLearned() {
@@ -1009,6 +1062,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     { const s = wlSorted(); if (s.length) { profile.weight = s[0].kg; profile.weightDate = s[0].date; } }
     if (days[today()]) days[today()].baseline = currentBase(profile);
     persistProfile(); if (days[today()]) persistDay(today(), false);
+    if (!mealPicked) setMeal(mealByClock());
     $("drawer").hidden = true; toast("Profile saved — baseline " + fmt(currentBase(profile)) + " kcal/day"); render(); checkKilos();
   });
 
@@ -1084,11 +1138,74 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   // ---------- meals ----------
   const MEALS = [["breakfast", "🍳", "Breakfast"], ["lunch", "🍲", "Lunch"], ["dinner", "🍽️", "Dinner"], ["snack", "🍪", "Snacks"]];
   const MEAL_KEYS = MEALS.map((m) => m[0]);
-  const mealByClock = () => { const h = new Date().getHours(); return h < 11 ? "breakfast" : h < 17 ? "lunch" : "dinner"; };
-  let currentMeal = mealByClock();
+  const toMin = (t, dflt) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : dflt; };
+  const mealByClock = () => {
+    const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+    const b = toMin(profile.breakfastEnd, 660), l = Math.max(b, toMin(profile.lunchEnd, 1020));
+    return now < b ? "breakfast" : now < l ? "lunch" : "dinner";
+  };
+  let currentMeal = mealByClock(), mealPicked = false;
   function setMeal(m) { currentMeal = m; document.querySelectorAll("#mealSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === m))); }
-  document.querySelectorAll("#mealSeg button").forEach((b) => b.addEventListener("click", () => setMeal(b.dataset.v)));
+  document.querySelectorAll("#mealSeg button").forEach((b) => b.addEventListener("click", () => { mealPicked = true; setMeal(b.dataset.v); }));
   setMeal(currentMeal);
+
+  // ---------- saved meals ----------
+  let savingMeal = null, savedOpen = false, openSavedId = null, renamingSavedId = null, confirmDelSavedId = null;
+  const savedMeals = () => { if (!Array.isArray(profile.savedMeals)) profile.savedMeals = []; return profile.savedMeals; };
+  function renderSaved() {
+    const list = savedMeals(), ul = $("savedList"); ul.innerHTML = "";
+    $("savedEmpty").hidden = list.length > 0;
+    $("savedToggle").hidden = !list.length;
+    $("savedToggle").textContent = savedOpen ? "Hide" : "Show (" + list.length + ")";
+    $("savedToggle").setAttribute("aria-expanded", String(savedOpen));
+    ul.hidden = !savedOpen || !list.length;
+    if (ul.hidden) return;
+    list.forEach((m) => {
+      const total = m.items.reduce((a, f) => a + (Number(f.kcal) || 0), 0);
+      const li = document.createElement("li"); li.className = "smitem";
+      const b = document.createElement("button"); b.type = "button"; b.className = "ritem"; b.setAttribute("aria-expanded", String(openSavedId === m.id));
+      b.innerHTML = '<span class="nm"></span><span class="meta num"></span>';
+      b.querySelector(".nm").textContent = m.name; b.querySelector(".meta").textContent = m.items.length + " items · " + fmt(total) + " kcal";
+      b.onclick = () => { openSavedId = openSavedId === m.id ? null : m.id; renamingSavedId = null; confirmDelSavedId = null; renderSaved(); };
+      li.appendChild(b);
+      if (openSavedId === m.id) {
+        const box = document.createElement("div"); box.className = "smbox";
+        const what = document.createElement("div"); what.className = "hint"; what.textContent = m.items.map((f) => f.name + (f.grams ? " " + fmt(f.grams) + " g" : "")).join(" · ");
+        const lab = document.createElement("div"); lab.className = "smlab"; lab.textContent = "Add to:";
+        const btns = document.createElement("div"); btns.className = "smadd";
+        MEALS.forEach(([key, ic, label]) => {
+          const a = document.createElement("button"); a.type = "button"; a.className = "btn " + (key === currentMeal ? "btn-ice" : "btn-ghost");
+          a.textContent = ic + " " + label;
+          a.onclick = () => {
+            const d = getDay(viewKey);
+            m.items.forEach((f) => { const nf = { id: uid(), name: f.name, kcal: Math.round(f.kcal), meal: key }; if (f.grams) nf.grams = f.grams; d.foods.push(nf); });
+            openSavedId = null; persistDay(viewKey); render(); checkKilos();
+            toast("Added “" + m.name + "” to " + label);
+          };
+          btns.appendChild(a);
+        });
+        const tools = document.createElement("div"); tools.className = "smtools";
+        if (renamingSavedId === m.id) {
+          tools.innerHTML = '<input type="text" maxlength="40" aria-label="New name"><button type="button" class="btn btn-ice">Save name</button>';
+          const ri = tools.querySelector("input"); ri.value = m.name;
+          tools.querySelector("button").onclick = () => { const v = ri.value.trim().slice(0, 40); if (!v) return; m.name = v; renamingSavedId = null; persistProfile(); renderSaved(); toast("Renamed"); };
+        } else {
+          const rn = document.createElement("button"); rn.type = "button"; rn.className = "linkbtn"; rn.textContent = "Rename";
+          rn.onclick = () => { renamingSavedId = m.id; confirmDelSavedId = null; renderSaved(); };
+          const del = document.createElement("button"); del.type = "button"; del.className = "linkbtn smdel";
+          del.textContent = confirmDelSavedId === m.id ? "Tap again to delete" : "Delete";
+          del.onclick = () => {
+            if (confirmDelSavedId !== m.id) { confirmDelSavedId = m.id; renderSaved(); return; }
+            profile.savedMeals = savedMeals().filter((x) => x.id !== m.id); openSavedId = null; confirmDelSavedId = null; persistProfile(); renderSaved(); toast("Deleted “" + m.name + "”");
+          };
+          tools.append(rn, del);
+        }
+        box.append(what, lab, btns, tools); li.appendChild(box);
+      }
+      ul.appendChild(li);
+    });
+  }
+  $("savedToggle").addEventListener("click", () => { savedOpen = !savedOpen; renderSaved(); });
 
   // ---------- edit a logged food ----------
   let editingFoodId = null;
