@@ -159,7 +159,7 @@ input[type=range] { width: 100%; accent-color: var(--ember); }
 .quick .qrow { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin-right: -16px; padding-right: 16px; }
 .quick .qrow::-webkit-scrollbar { display: none; }
 .quick .chip { flex: 0 0 auto; scroll-snap-align: start; max-width: 80%; }
-.quick .chip { background: var(--surface-2); border: 1px solid var(--gold); color: var(--text); border-radius: 999px; padding: 7px 12px; font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick .chip { background: var(--surface-2); border: 1px solid var(--gold); color: var(--fg); border-radius: 999px; padding: 7px 12px; font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick .chip .k { color: var(--muted); font-weight: 400; margin-left: 4px; }
 .smmain { width: 100%; padding: 11px 8px; font-size: 16px; }
 .toast .undo { background: none; border: none; color: var(--gold); font-weight: 700; margin-left: 12px; padding: 0; font-size: 14px; text-decoration: underline; }
@@ -266,7 +266,21 @@ textarea:focus { border-color: var(--gold); outline: none; }
 .suggest button:focus-visible, .suggest button:hover { background: var(--surface); }
 .suggest .meta, .rlist .meta { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .suggest .nm, .rlist .nm { min-width: 0; overflow-wrap: anywhere; }
-.recent { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.recent { display: flex; flex-direction: column; gap: 8px; }
+.shortcuts { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 6px; }
+.shortcut { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surface-2); color: var(--fg); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; font: inherit; cursor: pointer; }
+.shortcut.sc-gold { border-color: var(--gold); box-shadow: inset 4px 0 0 var(--gold); }
+.shortcut.sc-ice { border-color: var(--ice); box-shadow: inset 4px 0 0 var(--ice); }
+.shortcut .sc-ic { font-size: 24px; line-height: 1; flex: none; }
+.shortcut .sc-txt { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.shortcut .sc-t { font-family: var(--font-display); text-transform: uppercase; font-size: 20px; font-weight: 700; letter-spacing: .03em; line-height: 1.1; }
+.shortcut.sc-gold .sc-t { color: var(--gold); }
+.shortcut.sc-ice .sc-t { color: var(--ice); }
+.shortcut .sc-s { font-size: 13.5px; color: var(--muted); }
+.shortcut .sc-ch { font-size: 26px; color: var(--muted); flex: none; transition: transform .15s; line-height: 1; }
+.shortcut[aria-expanded="true"] .sc-ch { transform: rotate(90deg); }
+.shortcut[aria-disabled="true"] { cursor: default; }
+.shortcut[aria-disabled="true"] .sc-ch { visibility: hidden; }
 .recent-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .recent h3 { font-family: var(--font-display); text-transform: uppercase; font-size: 18px; margin: 0; letter-spacing: .03em; }
 .rlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -499,18 +513,19 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       <button class="btn btn-ice" type="submit" id="fAddBtn" style="align-self:flex-end">Add</button>
       <p class="hint" id="fHint" style="margin:0;flex:1 1 100%">Type the food and grams and leave kcal empty. It works out the calories for you.</p>
     </form>
-    <ul class="foods" id="foodList"></ul>
+    <div class="shortcuts">
     <div class="recent" id="savedBox">
-      <div class="recent-head"><h3>Saved meals</h3><button type="button" class="linkbtn" id="savedToggle" aria-expanded="false" aria-controls="savedList">Show</button></div>
+      <button type="button" class="shortcut sc-gold" id="savedToggle" aria-expanded="false" aria-controls="savedList"><span class="sc-ic" aria-hidden="true">⭐</span><span class="sc-txt"><span class="sc-t">Saved meals</span><span class="sc-s" id="savedSub"></span></span><span class="sc-ch" aria-hidden="true">›</span></button>
       <ul class="rlist" id="savedList" hidden></ul>
-      <p class="hint" id="savedEmpty" style="margin:0">No saved meals yet. Tap ☆ Save next to a meal's total to keep it for next time.</p>
     </div>
     <div class="recent" id="recentBox">
-      <div class="recent-head"><h3>Recent foods</h3><button type="button" class="linkbtn" id="recentToggle" aria-expanded="false" aria-controls="recentList">Show all</button></div>
-      <input id="recentSearch" type="search" placeholder="Search your foods" autocomplete="off" aria-label="Search your recent foods">
+      <button type="button" class="shortcut sc-ice" id="recentToggle" aria-expanded="false" aria-controls="recentList"><span class="sc-ic" aria-hidden="true">🕘</span><span class="sc-txt"><span class="sc-t">Recent foods</span><span class="sc-s" id="recentSub"></span></span><span class="sc-ch" aria-hidden="true">›</span></button>
+      <input id="recentSearch" type="search" placeholder="Search your foods" autocomplete="off" aria-label="Search your recent foods" hidden>
       <ul class="rlist" id="recentList"></ul>
       <button type="button" class="linkbtn" id="recentMore" hidden>Show more</button>
     </div>
+    </div>
+    <ul class="foods" id="foodList"></ul>
 
     <div class="photo-box" id="photoBox" hidden>
       <div class="row">
@@ -747,7 +762,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       </div>
     </div>
   </section>
-  <div class="ver" data-tabs="history">Burn Bank v41</div>
+  <div class="ver" data-tabs="history">Burn Bank v42</div>
 </div>
 
 <nav class="tabbar" aria-label="Sections">
@@ -1202,10 +1217,9 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   function renderSaved() {
     renderQuick();
     const list = savedSorted(), ul = $("savedList"); ul.innerHTML = "";
-    $("savedEmpty").hidden = list.length > 0;
-    $("savedToggle").hidden = !list.length;
-    $("savedToggle").textContent = savedOpen ? "Hide" : "Show (" + list.length + ")";
-    $("savedToggle").setAttribute("aria-expanded", String(savedOpen));
+    $("savedSub").textContent = list.length ? list.length + (list.length === 1 ? " meal" : " meals") + " · add a whole meal in one tap" : "None yet · tap ☆ Save next to a meal's total";
+    $("savedToggle").setAttribute("aria-disabled", String(!list.length));
+    $("savedToggle").setAttribute("aria-expanded", String(savedOpen && list.length > 0));
     ul.hidden = !savedOpen || !list.length;
     if (ul.hidden) return;
     list.forEach((m) => {
@@ -1255,7 +1269,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       ul.appendChild(li);
     });
   }
-  $("savedToggle").addEventListener("click", () => { savedOpen = !savedOpen; renderSaved(); });
+  $("savedToggle").addEventListener("click", () => { if (!savedMeals().length) return; savedOpen = !savedOpen; renderSaved(); });
   window.__bbSaved = true;
 
   // ---------- edit a logged food ----------
@@ -1317,10 +1331,10 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     $("recentBox").hidden = all.length === 0;
     const q = $("recentSearch").value.trim();
     // Collapsed by default: the list only shows while you search, or after tapping "Show all".
-    const open = recentOpen || q.length > 0;
-    $("recentToggle").textContent = recentOpen ? "Hide" : "Show all (" + all.length + ")";
+    const open = recentOpen;
+    $("recentSub").textContent = all.length + (all.length === 1 ? " food" : " foods") + " · search and add again";
     $("recentToggle").setAttribute("aria-expanded", String(recentOpen));
-    $("recentToggle").hidden = q.length > 0;
+    $("recentSearch").hidden = !recentOpen;
     ul.hidden = !open;
     if (!open) { $("recentMore").hidden = true; return; }
     const found = matchFoods(all, q);
@@ -1343,7 +1357,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   }
   $("recentSearch").addEventListener("input", () => { recentShown = 8; renderRecent(); });
   $("recentMore").addEventListener("click", () => { recentShown += 12; renderRecent(); });
-  $("recentToggle").addEventListener("click", () => { recentOpen = !recentOpen; recentShown = 8; renderRecent(); });
+  $("recentToggle").addEventListener("click", () => { recentOpen = !recentOpen; recentShown = 8; if (!recentOpen) $("recentSearch").value = ""; renderRecent(); });
 
   // ---------- suggestions while typing ----------
   let pickedPer = 0, kcalTyped = false, pickedName = "";
